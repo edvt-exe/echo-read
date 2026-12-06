@@ -9,6 +9,7 @@ import { ConsoleLogger } from '../adapters/outbound/logging/consoleLogger';
 import { migrate } from '../adapters/outbound/sqlite/migrations';
 import { SqliteDatabaseProvider } from '../adapters/outbound/sqlite/sqliteDatabase';
 import { SqliteStudyRepository } from '../adapters/outbound/sqlite/sqliteStudyRepository';
+import { YoutubeDurationFetcher } from '../adapters/outbound/youtube/youtubeDurationFetcher';
 import type { Logger } from '../application/ports/logger';
 import { AnalyzeVideoUseCase } from '../application/usecases/analyzeVideo';
 import { ReadArticleUseCase } from '../application/usecases/readArticle';
@@ -99,7 +100,11 @@ export function createServerContainer(config: ServerConfig): ServerContainer {
     database,
     useCases: {
       readArticle: new ReadArticleUseCase(articleFetcher, analyzer, logger),
-      analyzeVideo: new AnalyzeVideoUseCase(analyzer, new YoutubeTitleFetcher(logger)),
+      analyzeVideo: new AnalyzeVideoUseCase(
+        analyzer,
+        new YoutubeTitleFetcher(logger),
+        new YoutubeDurationFetcher(config.youtubeApiKey, logger),
+      ),
       summarizeText: new SummarizeTextUseCase(analyzer),
       readPdf: new ReadPdfUseCase(analyzer),
       speakText: new SpeakTextUseCase(synthesizer),

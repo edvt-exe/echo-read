@@ -1,26 +1,31 @@
 import { ContentUnavailableError, UpstreamError, ValidationError } from '../../../shared/domain/errors';
+import { groundingSourceOf } from '../../../shared/domain/groundingSource';
+import { notesToPlainText } from '../../../shared/domain/videoNotesText';
 import type { VideoAnalysis } from '../../domain/contentDocument';
-import { isRefusal, videoContentPrompt } from '../../domain/prompts';
-import { parseVideoAnalysis } from '../../domain/videoAnalysisParser';
-import { normalizeYoutubeUrl } from '../../domain/youtubeUrl';
+import { videoContentPrompt } from '../../domain/prompts';
+import { VIDEO_NOTES_RESPONSE_SCHEMA, parseVideoNotes } from '../../domain/videoNotesSchema';
+import { cleanVideoNotes } from '../../domain/videoNotesValidation';
+import { extractYoutubeVideoId, normalizeYoutubeUrl } from '../../domain/youtubeUrl';
 import type { ContentAnalyzer } from '../ports/contentAnalyzer';
+import type { VideoDurationFetcher } from '../ports/videoDurationFetcher';
 import type { VideoTitleFetcher } from '../ports/videoTitleFetcher';
-
-const UNAVAILABLE_MESSAGE =
-  'This video cannot be analyzed. Only public YouTube videos can be analyzed, not private, unlisted or removed ones.';
 
 export interface AnalyzeVideoCommand {
   url: string;
 }
 
+const UNAVAILABLE_MESSAGE =
+  'This video cannot be analyzed. Only public YouTube videos can be analyzed, not private, unlisted or removed ones.';
+
 /**
- * write notes from a youtube video.
+ * write notes with times from a youtube video.
  * the model gets the video itself, not what the web says about it.
  */
 export class AnalyzeVideoUseCase {
   constructor(
     private readonly analyzer: ContentAnalyzer,
     private readonly titleFetcher: VideoTitleFetcher,
+    private readonly durationFetcher: VideoDurationFetcher,
   ) {}
 
   async execute({ url }: AnalyzeVideoCommand): Promise<VideoAnalysis> {
@@ -28,12 +33,14 @@ export class AnalyzeVideoUseCase {
 
     // throws a validation error when the link is not a youtube video
     const videoUrl = normalizeYoutubeUrl(url);
+    const videoId = extractYoutubeVideoId(videoUrl);
 
     let text: string;
     try {
       ({ text } = await this.analyzer.analyze({
         prompt: videoContentPrompt(),
         videoUrl,
+        responseSchema: VIDEO_NOTES_RESPONSE_SCHEMA,
       }));
     } catch (error) {
       // gemini answers 403 when it cannot open the video, for example a private one
@@ -43,18 +50,31 @@ export class AnalyzeVideoUseCase {
       throw error;
     }
 
-    if (!text.trim() || isRefusal(text)) {
+    const answer = parseVideoNotes(text);
+    if (!answer) {
       throw new ContentUnavailableError(UNAVAILABLE_MESSAGE);
     }
 
-    const { analysis, videoSource } = parseVideoAnalysis(text, videoUrl);
+    // the real length of the video, to check the times of the model
+    const duration = await this.durationFetcher.fetchDurationSeconds(videoId);
+    const notes = cleanVideoNotes(answer, duration);
+
+    if (notes.sections.length === 0 && notes.tldr.length === 0) {
+      throw new ContentUnavailableError(UNAVAILABLE_MESSAGE);
+    }
 
     // the title comes from youtube, the model does not know it
     const title = await this.titleFetcher.fetchTitle(videoUrl);
     if (title) {
-      videoSource.title = title;
+      notes.title = title;
     }
 
-    return { text: analysis, sources: [], videoSource };
+    return {
+      text: notesToPlainText(notes),
+      sources: [],
+      videoSource: groundingSourceOf(videoUrl, notes.title),
+      notes,
+      videoId,
+    };
   }
 }

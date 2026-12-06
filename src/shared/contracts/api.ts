@@ -5,6 +5,7 @@ import type { DocumentPage } from '../domain/page';
 import type { ReadMode, SummaryMode } from '../domain/readMode';
 import type { ExplanationFeedback } from '../domain/explanationFeedback';
 import type { Flashcard, QuizItem } from '../domain/studyPack';
+import type { VideoNotes } from '../domain/videoNotes';
 
 /**
  * The wire contract between the browser hexagon and the server hexagon.
@@ -69,6 +70,9 @@ export interface DocumentResponse {
 
 export interface VideoAnalysisResponse extends DocumentResponse {
   videoSource: GroundingSource;
+  /** The notes with their times. `text` is the same notes as plain text. */
+  notes: VideoNotes;
+  videoId: string;
 }
 
 export interface GenerateSpeechResponse {
