@@ -9,6 +9,7 @@ import {
   type DocumentPage,
 } from '../../../shared/domain/page';
 import { READ_MODE_ACTION, isSummaryMode, type ReadMode } from '../../../shared/domain/readMode';
+import type { VideoNotes } from '../../../shared/domain/videoNotes';
 import type { ContentGateway } from '../ports/contentGateway';
 import type { PdfSource } from '../ports/pdfSource';
 import type { StatusChannel } from '../ports/statusChannel';
@@ -32,6 +33,8 @@ export interface LoadedContent {
   text: string;
   sources: GroundingSource[];
   videoSource: GroundingSource | null;
+  notes: VideoNotes | null;
+  videoId: string | null;
   /**
    * The document as pages. Sources without real pages collapse to one, so
    * everything downstream can cite a page without knowing the source kind.
@@ -65,6 +68,8 @@ export class LoadContentUseCase {
       text: retrieved.text,
       sources: retrieved.sources ?? [],
       videoSource: retrieved.videoSource ?? null,
+      notes: retrieved.notes ?? null,
+      videoId: retrieved.videoId ?? null,
       pages: retrieved.pages ?? singlePage(retrieved.text),
     };
   }

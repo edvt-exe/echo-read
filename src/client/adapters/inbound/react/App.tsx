@@ -4,6 +4,7 @@ import type { SourceKind } from '../../../../shared/domain/contentSource';
 import { messageOf } from '../../../../shared/domain/errors';
 import type { GroundingSource } from '../../../../shared/domain/groundingSource';
 import type { ReadMode } from '../../../../shared/domain/readMode';
+import type { VideoNotes } from '../../../../shared/domain/videoNotes';
 import type { LoadContentCommand } from '../../../application/usecases/loadContent';
 import type { LibraryEntry } from '../../../domain/library';
 import type {
@@ -56,6 +57,9 @@ interface OpenDocument {
   pages: DocumentPage[];
   sources: GroundingSource[];
   videoSource: GroundingSource | null;
+  /** Only for a video that was just analyzed. History keeps the plain text only. */
+  notes: VideoNotes | null;
+  videoId: string | null;
   url?: string;
   pdfUrl?: string;
   shareLink: string | null;
@@ -177,6 +181,8 @@ export default function App(): React.JSX.Element {
         pages: loaded.pages,
         sources: loaded.sources,
         videoSource: loaded.videoSource,
+        notes: loaded.notes,
+        videoId: loaded.videoId,
         url: entry.url,
         pdfUrl: entry.pdfUrl,
         shareLink: shareableLink(controller.form),
@@ -222,6 +228,8 @@ export default function App(): React.JSX.Element {
         pages: [{ number: 1, text: entry.text }],
         sources: entry.sources,
         videoSource: entry.videoSource,
+        notes: null,
+        videoId: null,
         url: entry.url,
         pdfUrl: entry.pdfUrl,
         shareLink: entry.url ?? entry.pdfUrl ?? null,
@@ -370,6 +378,8 @@ export default function App(): React.JSX.Element {
             text={openDocument.text}
             sources={openDocument.sources}
             videoSource={openDocument.videoSource}
+            notes={openDocument.notes}
+            videoId={openDocument.videoId}
             kind={openDocument.kind}
             readMode={openDocument.readMode}
             progress={narration.documentProgress}
