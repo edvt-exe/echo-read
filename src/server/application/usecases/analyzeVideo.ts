@@ -35,10 +35,13 @@ export class AnalyzeVideoUseCase {
     const videoUrl = normalizeYoutubeUrl(url);
     const videoId = extractYoutubeVideoId(videoUrl);
 
+    // the real length of the video, the model is told it and the times are checked against it
+    const duration = await this.durationFetcher.fetchDurationSeconds(videoId);
+
     let text: string;
     try {
       ({ text } = await this.analyzer.analyze({
-        prompt: videoContentPrompt(),
+        prompt: videoContentPrompt(duration),
         videoUrl,
         responseSchema: VIDEO_NOTES_RESPONSE_SCHEMA,
       }));
@@ -55,8 +58,6 @@ export class AnalyzeVideoUseCase {
       throw new ContentUnavailableError(UNAVAILABLE_MESSAGE);
     }
 
-    // the real length of the video, to check the times of the model
-    const duration = await this.durationFetcher.fetchDurationSeconds(videoId);
     const notes = cleanVideoNotes(answer, duration);
 
     if (notes.sections.length === 0 && notes.tldr.length === 0) {

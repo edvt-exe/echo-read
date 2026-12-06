@@ -83,12 +83,28 @@ check(result.notes.tldr[0] === 'one point', 'the asterisks are removed');
 check(!result.text.includes('*') && !result.text.includes('30'), 'the plain text has no markdown and no times');
 check(result.text.includes('early point'), 'the plain text has the points');
 check(result.sources.length === 0, 'there are no web sources');
+check(good.requests[0].prompt.userPrompt.includes('The video is 16:40 long'), 'the model is told how long the video is');
+check(good.requests[0].prompt.userPrompt.includes('like 12:22'), 'the model is asked for minutes and seconds');
 
 // no title and no length from youtube, the notes still come back
-const noHelp = new AnalyzeVideoUseCase(fakeAnalyzer(answer).analyzer, fakeTitles(null), fakeDuration(null).fetcher);
+const noHelpAnalyzer = fakeAnalyzer(answer);
+const noHelp = new AnalyzeVideoUseCase(noHelpAnalyzer.analyzer, fakeTitles(null), fakeDuration(null).fetcher);
 const noHelpResult = await noHelp.execute({ url: link });
+check(!noHelpAnalyzer.requests[0].prompt.userPrompt.includes('The video is'), 'without a length the model is not told one');
 check(noHelpResult.notes.title === 'A title from the model', 'without a youtube title the title of the model stays');
 check(noHelpResult.notes.sections[1].end === 5000, 'without a length the biggest time is the limit');
+
+// the model writes the times as minutes and seconds, they become seconds
+const clockAnswer = JSON.stringify({
+  title: 'x',
+  tldr: ['one'],
+  sections: [{ start: '0:00', end: '15:19', title: 'All', points: [{ t: '12:22', text: 'a point' }] }],
+  resources: [{ t: '5:32', label: 'A radio show' }],
+});
+const clockResult = await new AnalyzeVideoUseCase(fakeAnalyzer(clockAnswer).analyzer, fakeTitles(null), fakeDuration(919).fetcher).execute({ url: link });
+check(clockResult.notes.sections[0].end === 919, 'a time written as 15:19 is 919 seconds');
+check(clockResult.notes.sections[0].points[0].t === 742, 'a time written as 12:22 is 742 seconds');
+check(clockResult.notes.resources[0].t === 332, 'the time of a resource is read too');
 
 // a link that is not youtube must not reach the model
 const other = fakeAnalyzer(answer);
